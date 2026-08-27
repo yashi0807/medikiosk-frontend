@@ -167,6 +167,12 @@ const QUESTIONS = {
   ],
 };
 
+const OTHER_WORDS = ["other", "अन्य", "மற்றவை", "ఇతర", "অন্যান্য", "इतर"];
+
+function isOtherOption(opt) {
+  return OTHER_WORDS.includes(String(opt).toLowerCase().trim());
+}
+
 function isRedFlag(value) {
   const v = String(value).toLowerCase();
   return (
@@ -188,6 +194,8 @@ function History() {
   const questions = QUESTIONS[lang] || QUESTIONS.en;
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [showOtherInput, setShowOtherInput] = useState(false);
+  const [customText, setCustomText] = useState("");
 
   const q = questions[idx];
   const progress = ((idx + 1) / questions.length) * 100;
@@ -197,10 +205,28 @@ function History() {
     setAnswers(next);
     sessionStorage.setItem("medikiosk_answers", JSON.stringify(next));
 
+    setShowOtherInput(false);
+    setCustomText("");
+
     if (idx < questions.length - 1) {
       setIdx(idx + 1);
     } else {
       navigate("/documents");
+    }
+  };
+
+  const handleOptionClick = (opt) => {
+    if (isOtherOption(opt)) {
+      setShowOtherInput(true);
+    } else {
+      saveAnswer(opt);
+    }
+  };
+
+  const handleCustomSubmit = (e) => {
+    e.preventDefault();
+    if (customText.trim()) {
+      saveAnswer(customText.trim());
     }
   };
 
@@ -226,25 +252,60 @@ function History() {
           <h1 style={styles.title}>{q.text}</h1>
           <p style={styles.desc}>{tr("hist_desc")}</p>
 
-          <div style={styles.grid}>
-            {q.options.map((opt) => {
-              const danger = isRedFlag(opt);
-              return (
+          {!showOtherInput ? (
+            <div style={styles.grid}>
+              {q.options.map((opt) => {
+                const danger = isRedFlag(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => handleOptionClick(opt)}
+                    style={{
+                      ...styles.optBtn,
+                      ...(danger ? styles.optDanger : {}),
+                    }}
+                  >
+                    {opt}
+                    {danger ? " 🚩" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <form onSubmit={handleCustomSubmit} style={styles.customBox}>
+              <label style={styles.customLabel}>
+                Specify your health problem / अपनी समस्या लिखें:
+              </label>
+              <input
+                type="text"
+                autoFocus
+                placeholder="e.g. Back pain, Skin rash, Eye pain..."
+                value={customText}
+                onChange={(e) => setCustomText(e.target.value)}
+                style={styles.customInput}
+              />
+              <div style={styles.customActions}>
                 <button
-                  key={opt}
                   type="button"
-                  onClick={() => saveAnswer(opt)}
+                  style={styles.cancelBtn}
+                  onClick={() => setShowOtherInput(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!customText.trim()}
                   style={{
-                    ...styles.optBtn,
-                    ...(danger ? styles.optDanger : {}),
+                    ...styles.submitBtn,
+                    opacity: customText.trim() ? 1 : 0.5,
                   }}
                 >
-                  {opt}
-                  {danger ? " 🚩" : ""}
+                  {tr("continue")}
                 </button>
-              );
-            })}
-          </div>
+              </div>
+            </form>
+          )}
 
           <div style={styles.notice}>{tr("hist_notice")}</div>
 
@@ -253,8 +314,13 @@ function History() {
               type="button"
               style={styles.backBtn}
               onClick={() => {
-                if (idx === 0) navigate("/patient-mode");
-                else setIdx(idx - 1);
+                if (showOtherInput) {
+                  setShowOtherInput(false);
+                } else if (idx === 0) {
+                  navigate("/patient-mode");
+                } else {
+                  setIdx(idx - 1);
+                }
               }}
             >
               {tr("back")}
@@ -355,6 +421,53 @@ const styles = {
     border: "2px solid #fca5a5",
     background: "#fef2f2",
     color: "#b91c1c",
+  },
+  customBox: {
+    marginBottom: "20px",
+    background: "#f8fafc",
+    border: "1.5px solid #cbd5e1",
+    borderRadius: "14px",
+    padding: "18px",
+  },
+  customLabel: {
+    display: "block",
+    fontSize: "0.95rem",
+    fontWeight: 700,
+    color: "#0f172a",
+    marginBottom: "10px",
+  },
+  customInput: {
+    width: "100%",
+    padding: "12px 14px",
+    borderRadius: "10px",
+    border: "2px solid #2563eb",
+    fontSize: "1rem",
+    outline: "none",
+    boxSizing: "border-box",
+    marginBottom: "14px",
+  },
+  customActions: {
+    display: "flex",
+    gap: "10px",
+    justifyContent: "flex-end",
+  },
+  cancelBtn: {
+    padding: "10px 18px",
+    borderRadius: "8px",
+    border: "1px solid #cbd5e1",
+    background: "#ffffff",
+    color: "#475569",
+    fontWeight: 600,
+    cursor: "pointer",
+  },
+  submitBtn: {
+    padding: "10px 22px",
+    borderRadius: "8px",
+    border: "none",
+    background: "#2563eb",
+    color: "#ffffff",
+    fontWeight: 700,
+    cursor: "pointer",
   },
   notice: {
     marginBottom: "22px",
